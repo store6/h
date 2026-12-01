@@ -1,0 +1,51 @@
+# Official sources used for framework and product decisions
+
+All framework-specific patterns were checked against official documentation before implementation (source-driven development). Product data came from the live Harfa store page; the desk model and viewer ideas came from the user-supplied local files listed below.
+
+| Topic | Source | What was verified |
+|---|---|---|
+| Harfa product data | https://harfa.store/طاولة-اليكس-للالعاب/p1790741059 | Official title `طاولة اليكس للقيمنق`, base price `848 ر.س`, and the product path used by `STORE_URL`. |
+| React Three Fiber — first scene | https://r3f.docs.pmnd.rs/getting-started/your-first-scene | `<Canvas>` is the entry point; JSX primitives map to three.js objects; lights and meshes are declared as children. |
+| React Three Fiber — Canvas API | https://r3f.docs.pmnd.rs/api/canvas | `camera`, `dpr`, `shadows`, `gl`, and the DOM `fallback` prop used for no-WebGL devices. |
+| Drei — controls introduction | https://drei.docs.pmnd.rs/controls/introduction | Controls wrap three.js controls, manage their own updates and work with damping / `frameloop`. |
+| Drei — performance monitor | https://drei.docs.pmnd.rs/performances/performance-monitor | Confirmed available performance tooling; adaptive DPR was preferred instead of adding a monitor component. |
+| React — `useReducer` | https://react.dev/reference/react/useReducer | Reducers must be pure and return new state objects; used for the immutable configurator state. |
+| React — `useSyncExternalStore` | https://react.dev/reference/react/useSyncExternalStore | Reviewed as an alternative; not used because all state is React-owned. |
+| Vite | https://vite.dev/guide/ | Dev server, production build and preview commands used from the existing project setup. |
+| Vite — TypeScript | https://vite.dev/guide/features#typescript | Vite transpiles TypeScript but does not type-check; a separate `tsc --noEmit` script was added. |
+| Tailwind CSS — Vite | https://tailwindcss.com/docs/installation/using-vite | Tailwind 4 is installed through `@tailwindcss/vite` and enabled with `@import "tailwindcss";` in `src/styles.css`. |
+| shadcn — Vite | https://ui.shadcn.com/docs/installation/vite | `components.json` aliases were configured for a Vite project; `@/components/ui` maps to the physical `src/components/ui` folder. |
+| Lucide React | https://lucide.dev/guide/packages/lucide-react | `ChevronLeft` / `ChevronRight` replace the inline arrow SVGs in the gallery. |
+| User-supplied desk model | `C:\Users\dya77\Downloads\modern-office-desk.glb` → `public/models/modern-office-desk.glb` | Native bounds `1.6 × 0.7 × 0.7505 m`, 4.6 cm tabletop, and five drawer groups per cabinet were read from the GLB accessor bounds; the model is loaded with `useGLTF`, cloned before material edits, and scaled to the selected catalog dimensions while the top stays exactly 3.6 cm. Served locally; no external model CDN. |
+| User-supplied viewer reference | `C:\Users\dya77\Downloads\3d.html` | Borrowed only the drawer open/close interaction, `autoRotateSpeed = 1.8`, and the perspective/front/side/top camera ideas. Its grey/oak/white/black finishes were **not** adopted; `SURFACE_OPTIONS` / `DRAWER_COLOR_OPTIONS` remain the only ARAK colour source. |
+
+## Gallery integration note
+
+`components.json` keeps the shadcn default alias `ui: "@/components/ui"`, so CLI-generated imports resolve to `src/components/ui`. That folder was created explicitly because future shadcn components assume the default path; placing the gallery elsewhere would break those imports or require changing the alias everywhere. Tailwind tokens in `@theme inline` map to the exact Harfa palette, so `bg-background`, `text-muted-foreground`, `border`, `ring-ring`, and `bg-muted` match the existing hand-written CSS. The gallery is wrapped in a local `dir="ltr"` container so the component's original left/right arrow semantics stay intact inside the RTL app.
+
+## Version note
+
+Installed versions come from `package.json`: React 19.3.1, React Three Fiber 9.8.2, Drei 10.7.9, Three 0.187.0, Vite 8.4.0, Tailwind CSS 4.3.5, lucide-react 1.83.0, TypeScript 7.0.2. The `shadows="percentage"` value was verified against the installed R3F type declarations (`@react-three/fiber/dist/declarations/src/core/configuration.d.ts`) because Three r187 removed `PCFSoftShadowMap`.
+
+## Browser QA evidence
+
+Runtime checks were run in headless Chrome at 390×844 and 1440×900:
+
+- no app console errors; the local GLB request returned `200` (one initial-navigation network abort was observed in desktop QA and did not reproduce as an app error)
+- `document.documentElement.scrollWidth === innerWidth` at both sizes (no horizontal overflow)
+- exact visible palette values present via computed styles (`#F5F3EC`, `#FFFFFF`, `#E7E3DA`, `#E4DFD5`, `#D8D2C6`, `#85532D`, `#1D1B19`, `#EFECE4`)
+- WebGL canvas rendered non-uniform pixels (89,349-byte screenshot), and viewport reacted to column, cable bridge, PC placement, night RGB, ARAK surface and camera presets
+- price flow verified in the live DOM: default `848`; length 200 + depth 65 + column + quantity 2 = `2,030`; reset reproduces the same total
+- checkout verified end to end: toast `تم نسخ مواصفاتك — الصقها في خانة «إضافة ملاحظة» داخل المتجر.`, clipboard contains `848 ر.س` and `ARAK 934-10`, final URL is the official Arabic product page with all configuration params
+- 3D grounding QA after the realism fix: pedestals have `minY=0` and `maxY=0.694`, the tabletop underside is `0.694` (exact 3.6 cm top), the PC case spans `0.02–0.5` on four feet with `minY=0`, and `pcClearOfTop` is true for `يمين الطاولة`, `تحت المكتب`, `يسار الطاولة`, and length 200; zero console errors, 25/25 tests pass, typecheck and production build pass
+- professional redesign QA at 1440×900 and 390×844: full-bleed `rgb(29, 27, 25)` masthead with `72px / 800` H1 on desktop and `34px` on mobile, inset dark viewport caption `rgba(29, 27, 25, 0.95)`, one continuous white configurator panel with `1px` section rules, dark active choices/quantity chips and dark price breakdown, floating checkout dock on a transparent bar, one canvas, no overflow, no console errors
+- checkout re-verified after the redesign: exact toast `تم نسخ مواصفاتك — الصقها في خانة «إضافة ملاحظة» داخل المتجر.`, clipboard contains official specs and `848 ر.س`, store URL keeps the Arabic product path and all query params
+- ARAK catalog sourced from the attached 363×512 swatch photo: codes were read from the image with OCR in reading order (4 + 4 + 3 swatches) and each hex is the median pixel color sampled from its swatch; surface and drawers share the same 11-code catalog, default drawer code is `934-10`, retired `1125-10` / `wood` / `gray` / `white` / `black` ids fall back to defaults, 28/28 tests pass, typecheck and production build pass
+- ARAK catalog browser QA at 1440×900 and 390×844: both color sections render all 11 swatches in the exact photo order with the sampled chip colors, defaults highlight `ARAK 934-10` on surface and drawers, deep links `surface=1105-10&drawer_color=593-3` hydrate both selections and the store URL, picking `ARAK 6050-4` updates `drawer_color` and the active swatch, no `ARAK ARAK` duplication, one canvas, `848 ر.س` total, no horizontal overflow, zero console errors
+- header-only browser QA at 1440×900 and 390×844: the `banner` contains exactly one `DIV` and one `H1` with `صمّم غرفتك على ذوقك` (72px desktop / 34px mobile); no logo, identity, subtitle, material badge, or store link in the header, one canvas, `848 ر.س` total, no horizontal overflow, zero console errors; the accessibility tree shows a single heading at the top of the page
+- PC color browser QA at 1440×900 and 390×844: both swatches render with `aria-pressed`, switching to `أبيض` updates the caption to `بي سي أبيض` and the CTA href to `pc_color=white` while the total stays `848 ر.س`; clipped canvas screenshots changed hash on white and returned to the identical black hash when switched back, proving the 3D case material follows the choice; `?pc_color=white` hydrates white and `?pc_color=silver` falls back to black; no horizontal overflow, zero console errors
+- full-finish QA after the panel update: the selected color now drives the case shell, feet, side trim and front-panel tint (`#100F0E` for black, `#E2DFD6` for white), so the whole PC reads as the chosen finish; RGB fan rings remain warm/night lighting accents; 34/34 tests pass, typecheck and production build pass, canvas hashes still switch deterministically at both viewports with zero console errors
+- GLB desk QA at 1440×900 and 390×844: clipped canvas hashes changed for surface colour, drawer colour, drawer count and metal handles; all four camera presets produced distinct hashes and `منظور` returned to the pre-camera hash; open drawers changed the frame and close drawers returned to the exact pre-open hash; auto-rotate produced a different frame and stopped on toggle; GLB response `200`, no horizontal overflow, zero app console errors
+- drawer material QA: inspecting the GLB accessor data identified the black accent as the small handle-insert mesh sharing source material `#53565f`; a RED unit test first proved interiors used the fixed `#e2e8f0` and the insert stayed `#16181d`, then moving material mapping into the pure `buildDeskModel.js` module made cabinet shell, fronts, interiors and the former dark insert all use the selected ARAK colour with no black accent when drawers open
+- gaming monitor QA: RED tests first proved there was no `getMonitorLayout`/`getScreenArt` contract; after adding them, the main screen is 16:9 landscape with a HUD and accent strip while every extra screen is 9:16 portrait with a vertical HUD; clipped canvas hashes for `شاشة واحدة` / `شاشتان` / `3 شاشات` were all distinct at 1440×900 and 390×844, `ليلية RGB` changed the frame and `نهارية` restored the exact pre-lighting hash, and the live total stayed `848 ر.س`
+- final verification after the perspective camera tweak, drawer-material fixes and gaming monitors (`[1.95, 1.6, 3.6]`): 44/44 tests pass, `npm run typecheck` and `npm run build` pass, the GLB is `200` at both viewports, switching cameras back to `منظور` restores the exact pre-camera canvas hash, and drawer motion snaps to its target so closing restores the exact pre-open frame
